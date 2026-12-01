@@ -8,16 +8,8 @@ $last_update_date = $_SESSION['last_daily_status_update'] ?? null;
 $today_date_str = date('Y-m-d');
 
 if ($last_update_date !== $today_date_str) {
-    $update_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]" . dirname($_SERVER['PHP_SELF']) . "/actualizar_estados_diarios.php";
-
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $update_url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_exec($ch);
-    curl_close($ch);
-
+    include_once 'actualizar_estados_diarios.php';
+    ob_end_clean();
     $_SESSION['last_daily_status_update'] = $today_date_str;
 }
 // --- FIN: Disparador ---
