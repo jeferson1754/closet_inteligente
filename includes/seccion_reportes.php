@@ -363,8 +363,7 @@ $sqlDiarioVisual = "
 $resDiario = $mysqli_obj->query($sqlDiarioVisual);
 
 // Función auxiliar para renderizar cada prenda con su foto y detalles
-function renderizarListaPrendasAlerta($prendas, $tipoAlerta)
-{
+function renderizarListaPrendasAlerta($prendas, $tipoAlerta) {
     // Ordenar por defecto: fecha más antigua primero (mayor urgencia)
     usort($prendas, function ($a, $b) use ($tipoAlerta) {
         if ($tipoAlerta === 'nunca') {
@@ -377,8 +376,11 @@ function renderizarListaPrendasAlerta($prendas, $tipoAlerta)
             $tA = !empty($a['fecha_cambio_estado']) ? strtotime($a['fecha_cambio_estado']) : 0;
             $tB = !empty($b['fecha_cambio_estado']) ? strtotime($b['fecha_cambio_estado']) : 0;
         }
-        return $tA <=> $tB; // Ascendente: más antigua primero
+        return $tA <=> $tB;
     });
+
+    $ahora = time();
+    $unAnioSegundos = 365 * 86400; // 365 días
 
     $html = '<div class="alerta-prendas-lista mt-2">';
     foreach ($prendas as $p) {
@@ -388,35 +390,49 @@ function renderizarListaPrendasAlerta($prendas, $tipoAlerta)
 
         $detalle = '';
         $timestamp = 0;
+        $superaUnAnio = false;
 
         if ($tipoAlerta === 'nunca') {
             $timestamp = !empty($p['fecha_agregado']) ? strtotime($p['fecha_agregado']) : 0;
             $fechaAgregado = $timestamp ? date('d/m/Y', $timestamp) : 'Sin fecha';
+            $superaUnAnio = ($timestamp > 0 && ($ahora - $timestamp) >= $unAnioSegundos);
             $detalle = "<span class='text-muted'>{$tipo} • Agregada el {$fechaAgregado}</span>";
         } elseif ($tipoAlerta === 'inactiva') {
             $timestamp = !empty($p['ultimo_uso']) ? strtotime($p['ultimo_uso']) : 0;
             $fechaFmt = date('d/m/Y', $timestamp);
-            $detalle = "<span class='text-muted'>{$tipo} • Último uso: {$fechaFmt} (<strong>{$p['dias_sin_uso']} días</strong>)</span>";
+            $diasSinUso = (int)$p['dias_sin_uso'];
+            $superaUnAnio = ($diasSinUso >= 365);
+            $detalle = "<span class='text-muted'>{$tipo} • Último uso: {$fechaFmt} (<strong>{$diasSinUso} días</strong>)</span>";
         } elseif ($tipoAlerta === 'atascada') {
             $timestamp = !empty($p['fecha_cambio_estado']) ? strtotime($p['fecha_cambio_estado']) : 0;
+            $diasEnEstado = (int)$p['dias_en_estado'];
+            $superaUnAnio = ($diasEnEstado >= 365);
             $estadoCap = htmlspecialchars(ucfirst($p['estado']));
             $badgeColor = ($p['estado'] === 'sucio') ? 'bg-danger' : (($p['estado'] === 'lavando') ? 'bg-info text-dark' : 'bg-warning text-dark');
-            $detalle = "<span class='badge {$badgeColor} me-1'>{$estadoCap}</span> <span class='text-muted'>hace <strong>{$p['dias_en_estado']} días</strong></span>";
+            $detalle = "<span class='badge {$badgeColor} me-1'>{$estadoCap}</span> <span class='text-muted'>hace <strong>{$diasEnEstado} días</strong></span>";
         }
 
+        // Badge de aviso si supera el año (365+ días)
+        $badgeUnAnio = $superaUnAnio
+            ? "<span class='badge bg-danger rounded-pill ms-auto flex-shrink-0' title='Esta prenda supera 1 año en esta condición'><i class='fas fa-exclamation-triangle me-1'></i>+1 año</span>"
+            : "";
+
+        // Borde rojo sutil en la fila si supera el año
+        $claseBordeFila = $superaUnAnio ? 'border-danger bg-danger-subtle' : 'bg-white';
+
         $html .= "
-        <div class='alerta-prenda-row d-flex align-items-center gap-2 p-2 mb-1 bg-white rounded border' data-timestamp='{$timestamp}'>
+        <div class='alerta-prenda-row d-flex align-items-center gap-2 p-2 mb-1 {$claseBordeFila} rounded border' data-timestamp='{$timestamp}'>
             <img src='{$foto}' alt='{$nombre}' loading='lazy' class='rounded flex-shrink-0' style='width: 44px; height: 44px; object-fit: cover;'>
-            <div class='overflow-hidden lh-sm'>
+            <div class='overflow-hidden lh-sm flex-grow-1'>
                 <div class='fw-bold text-dark text-truncate small'>{$nombre}</div>
                 <div style='font-size: 0.76rem;'>{$detalle}</div>
             </div>
+            {$badgeUnAnio}
         </div>";
     }
     $html .= '</div>';
     return $html;
 }
-
 // 5. Aviso: Prendas nunca ocupadas
 if (!empty($prendasNuncaUsadas)) {
     $cant = count($prendasNuncaUsadas);
@@ -531,12 +547,13 @@ if (!empty($prendasEstadoAtascado)) {
     }
 
     /* Tarjetas unificadas para los gráficos */
+    /* Tarjetas unificadas para los gráficos */
     .chart-card {
         background: #ffffff;
         border-radius: 18px;
         border: 1px solid rgba(0, 0, 0, 0.05);
         box-shadow: 0 6px 22px rgba(0, 0, 0, 0.05);
-        height: 100%;
+        /* ELIMINADO: height: 100%; (esto causaba que las filas siguientes se montaran encima) */
         display: flex;
         flex-direction: column;
         transition: transform 0.25s ease, box-shadow 0.25s ease;
