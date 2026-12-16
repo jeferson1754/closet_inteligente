@@ -1019,16 +1019,38 @@ $json_usage_limits_by_type = json_encode($usage_limits_by_type, JSON_UNESCAPED_U
 
                 <!-- Outfits -->
                 <div class="tab-pane fade" id="outfits">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div id="outfitsListHeader">
-                            <h4 class="mb-0">Lista de Outfits</h4>
+                    <div class="outfits-toolbar bg-white p-3 rounded-4 shadow-sm border mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                        <div id="outfitsListHeader" class="d-flex align-items-center gap-2">
+                            <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 38px; height: 38px; background: linear-gradient(135deg, #667eea, #764ba2); flex-shrink: 0;">
+                                <i class="fas fa-layer-group"></i>
+                            </div>
+                            <div>
+                                <h4 class="mb-0 fw-bold text-dark fs-5">Lista de Outfits</h4>
+                                <small class="text-muted d-none d-sm-inline">Explora, busca por nombre o filtra por prendas</small>
+                            </div>
                         </div>
 
-                        <button type="button" class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#searchOutfitModal">
-                            <i class="fas fa-search me-2"></i>Búsqueda Avanzada
-                        </button>
-                    </div>
+                        <div class="d-flex align-items-center gap-2 flex-nowrap" style="min-width: 0;">
+                            <!-- Buscador estilizado tipo Pill -->
+                            <div class="input-group shadow-sm rounded-pill overflow-hidden border bg-light" style="width: 260px; max-width: 100%;">
+                                <span class="input-group-text bg-transparent border-0 ps-3 text-muted">
+                                    <i class="fas fa-search"></i>
+                                </span>
+                                <input type="text" class="form-control bg-transparent border-0 shadow-none ps-1" id="buscarOutfitPorNombre" placeholder="Buscar outfit...">
+                                <button class="btn border-0 text-muted pe-3" type="button" id="limpiarBusquedaNombreOutfit" title="Limpiar búsqueda" style="display: none;">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                            </div>
 
+                            <!-- Botón Filtrar por Prendas estilizado -->
+                            <button type="button" class="btn rounded-pill px-3 py-2 fw-semibold text-nowrap shadow-sm d-flex align-items-center gap-2"
+                                data-bs-toggle="modal" data-bs-target="#searchOutfitModal"
+                                style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none;">
+                                <i class="fas fa-sliders-h"></i>
+                                <span>Filtrar por Prendas</span>
+                            </button>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-md-4">
                             <div class="card mb-4">
@@ -3084,6 +3106,144 @@ Estructura obligatoria del JSON:
         // --- BÚSQUEDA AVANZADA DE OUTFITS EN TODA LA BASE DE DATOS ---
         let htmlOutfitsOriginal = null; // Guarda el estado inicial de #outfitsListContainer
 
+        // --- BÚSQUEDA DE OUTFITS POR NOMBRE (GLOBAL EN BD) ---
+        function renderizarTarjetasOutfits(outfits) {
+            let htmlResultados = '';
+            outfits.forEach(outfit => {
+                htmlResultados += `
+        <div class="col-md-6 mb-3">
+            <div class="card outfit-card ${outfit.clase_estado || ''}" data-outfit-id="${outfit.id}" data-prendas='${outfit.data_prendas_json}'>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title">
+                                <a style="text-decoration: none;" href="detalle_outfit.php?id=${outfit.id}">${htmlspecialchars(outfit.nombre)}</a>
+                            </h6>
+                            <p class="card-text">
+                                <small class="text-muted">${htmlspecialchars(outfit.contexto)} • ${htmlspecialchars(outfit.clima_base)}</small><br>
+                                <small>${outfit.total_prendas} prendas</small>
+                            </p>
+                        </div>
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item ver-detalles" href="#" data-id="${outfit.id}" data-action="ver"><i class="fas fa-eye me-2"></i>Ver detalles</a></li>
+                                <li><a class="dropdown-item usar-outfit" href="#" data-id="${outfit.id}" data-action="usar"><i class="fas fa-play me-2"></i>Usar hoy</a></li>
+                                <li><a class="dropdown-item eliminar-outfit" href="#" data-id="${outfit.id}" data-action="eliminar"><i class="fas fa-trash me-2"></i>Eliminar</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <span class="badge bg-primary">${htmlspecialchars(outfit.contexto)}</span>
+                        <span class="badge clima-${htmlspecialchars(outfit.clima_base)}">${htmlspecialchars(outfit.clima_base)}</span>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+            });
+            return htmlResultados;
+        }
+
+        let timerBusquedaNombreOutfit = null;
+
+        async function ejecutarBusquedaOutfitPorNombre(termino) {
+            const container = document.getElementById('outfitsListContainer');
+            const headerDiv = document.getElementById('outfitsListHeader');
+            const btnCargarMas = document.getElementById('btnCargarMasOutfits');
+
+            if (termino === '') {
+                resetOutfitsView();
+                return;
+            }
+
+            if (htmlOutfitsOriginal === null) {
+                htmlOutfitsOriginal = container.innerHTML;
+            }
+            if (btnCargarMas) btnCargarMas.style.display = 'none';
+
+            container.innerHTML = `
+        <div class="col-12 text-center py-4">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="text-muted mt-2 mb-0">Buscando "${htmlspecialchars(termino)}"...</p>
+        </div>`;
+
+            try {
+                const formData = new FormData();
+                formData.append('termino', termino);
+
+                const response = await fetch('buscar_outfits_por_nombre.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    const total = data.outfits.length;
+                    if (headerDiv) {
+                        headerDiv.innerHTML = `
+                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 38px; height: 38px; background: linear-gradient(135deg, #667eea, #764ba2); flex-shrink: 0;">
+                            <i class="fas fa-search"></i>
+                        </div>
+                        <div>
+                            <h4 class="mb-0 fw-bold text-dark fs-5">
+                                Resultados: "${htmlspecialchars(termino)}" <span class="badge bg-primary rounded-pill ms-1">${total}</span>
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill ms-2" onclick="limpiarYResetearBusquedaOutfits()">
+                                    <i class="fas fa-times me-1"></i>Limpiar
+                                </button>
+                            </h4>
+                        </div>`;
+                    }
+
+                    if (total === 0) {
+                        container.innerHTML = `
+                    <div class="col-12">
+                        <div class="alert alert-warning text-center mb-0">
+                            <i class="fas fa-search me-2"></i>No se encontraron outfits que coincidan con <strong>"${htmlspecialchars(termino)}"</strong>.
+                        </div>
+                    </div>`;
+                    } else {
+                        container.innerHTML = renderizarTarjetasOutfits(data.outfits);
+                    }
+                }
+            } catch (error) {
+                console.error('Error al buscar outfit por nombre:', error);
+            }
+        }
+
+        function limpiarYResetearBusquedaOutfits() {
+            const input = document.getElementById('buscarOutfitPorNombre');
+            const btnLimpiar = document.getElementById('limpiarBusquedaNombreOutfit');
+            if (input) input.value = '';
+            if (btnLimpiar) btnLimpiar.style.display = 'none';
+            resetOutfitsView();
+        }
+
+        // Listeners del buscador por nombre (agregar dentro de DOMContentLoaded)
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputNombreOutfit = document.getElementById('buscarOutfitPorNombre');
+            const btnLimpiarNombre = document.getElementById('limpiarBusquedaNombreOutfit');
+
+            if (inputNombreOutfit) {
+                inputNombreOutfit.addEventListener('input', function() {
+                    const val = this.value.trim();
+                    if (btnLimpiarNombre) {
+                        btnLimpiarNombre.style.display = val.length > 0 ? 'inline-block' : 'none';
+                    }
+
+                    clearTimeout(timerBusquedaNombreOutfit);
+                    timerBusquedaNombreOutfit = setTimeout(() => {
+                        ejecutarBusquedaOutfitPorNombre(val);
+                    }, 300);
+                });
+            }
+
+            if (btnLimpiarNombre) {
+                btnLimpiarNombre.addEventListener('click', limpiarYResetearBusquedaOutfits);
+            }
+        });
+
         async function buscarOutfitsAvanzada() {
             const checkboxes = document.querySelectorAll('#listaPrendasBusqueda .checkbox-prenda-busqueda:checked');
             const selectedIds = Array.from(checkboxes).map(cb => cb.value);
@@ -3288,13 +3448,25 @@ Estructura obligatoria del JSON:
             const headerDiv = document.getElementById('outfitsListHeader');
             const btnCargarMas = document.getElementById('btnCargarMasOutfits');
 
+            const inputNombre = document.getElementById('buscarOutfitPorNombre');
+            const btnLimpiar = document.getElementById('limpiarBusquedaNombreOutfit');
+            if (inputNombre) inputNombre.value = '';
+            if (btnLimpiar) btnLimpiar.style.display = 'none';
+
             if (htmlOutfitsOriginal !== null) {
                 container.innerHTML = htmlOutfitsOriginal;
                 htmlOutfitsOriginal = null;
             }
 
             if (headerDiv) {
-                headerDiv.innerHTML = `<h4 class="mb-0">Lista de Outfits</h4>`;
+                headerDiv.innerHTML = `
+                <div class="rounded-3 d-flex align-items-center justify-content-center text-white" style="width: 38px; height: 38px; background: linear-gradient(135deg, #667eea, #764ba2); flex-shrink: 0;">
+                    <i class="fas fa-layer-group"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold text-dark fs-5">Lista de Outfits</h4>
+                    <small class="text-muted d-none d-sm-inline">Explora, busca por nombre o filtra por prendas</small>
+                </div>`;
             }
 
             if (btnCargarMas) {
