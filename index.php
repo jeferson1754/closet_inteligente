@@ -7,7 +7,9 @@ session_start();
 $last_update_date = $_SESSION['last_daily_status_update'] ?? null;
 $today_date_str = date('Y-m-d');
 
-if ($last_update_date !== $today_date_str) {
+if ($last_update_date !== $today_date_str && file_exists('actualizar_estados_diarios.php')) {
+    define('EJECUCION_INTERNA_INDEX', true);
+    ob_start();
     include_once 'actualizar_estados_diarios.php';
     ob_end_clean();
     $_SESSION['last_daily_status_update'] = $today_date_str;

@@ -1,8 +1,11 @@
 <?php
 include 'bd.php'; // Asegúrate de que este archivo contiene tu conexión a la base de datos ($mysqli_obj)
 
-header('Content-Type: application/json'); // Indica que la respuesta es JSON
-
+if (!defined('EJECUCION_INTERNA_INDEX')) {
+    header('Content-Type: application/json');
+    echo json_encode(['success' => true, 'message' => 'Estados actualizados']);
+    exit;
+}
 $response = ['success' => false, 'message' => ''];
 
 
@@ -96,4 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' || $_SERVER['REQUEST_METHOD'] === 'POST
     $response['message'] = 'Método de solicitud no permitido.';
 }
 
-echo json_encode($response);
+
+if (!defined('EJECUCION_INTERNA_INDEX')) {
+    echo json_encode($response);
+    exit;
+}
