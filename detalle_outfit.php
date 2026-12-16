@@ -591,7 +591,10 @@ if (!empty($prendas_ids)) {
                                 cancelButtonText: 'No, elegir otro'
                             }).then((result) => {
                                 if (result.isConfirmed) {
-                                    ejecutarRegistroOutfit(id, { ...flags, forceRepetition: true });
+                                    ejecutarRegistroOutfit(id, {
+                                        ...flags,
+                                        forceRepetition: true
+                                    });
                                 }
                             });
                         } else if (data.code === 'PRENDAS_NO_DISPONIBLES') {
@@ -606,7 +609,10 @@ if (!empty($prendas_ids)) {
                                 cancelButtonText: 'Cancelar'
                             }).then((result) => {
                                 if (result.isConfirmed) {
-                                    ejecutarRegistroOutfit(id, { ...flags, forceDirtyUse: true });
+                                    ejecutarRegistroOutfit(id, {
+                                        ...flags,
+                                        forceDirtyUse: true
+                                    });
                                 }
                             });
                         } else if (data.code === 'ALREADY_USED_TODAY') {
@@ -621,7 +627,10 @@ if (!empty($prendas_ids)) {
                                 cancelButtonText: 'Cancelar'
                             }).then((result) => {
                                 if (result.isConfirmed) {
-                                    ejecutarRegistroOutfit(id, { ...flags, forceOverwrite: true });
+                                    ejecutarRegistroOutfit(id, {
+                                        ...flags,
+                                        forceOverwrite: true
+                                    });
                                 }
                             });
                         } else {
@@ -804,19 +813,26 @@ if (!empty($prendas_ids)) {
                                 window.location.reload();
                             });
                     } else if (data.code === 'DUPLICATE_OUTFIT_ON_EDIT') {
+                        const nombreDuplicado = data.duplicate_outfit_nombre || 'el outfit repetido';
                         Swal.fire({
                             title: 'Combinación de prendas duplicada',
-                            html: data.message + '<br><br>¿Deseas guardar los cambios de todas formas? Esto creará un outfit con la misma combinación de prendas que otro.',
+                            html: `${data.message}<br><br>¿Qué deseas hacer?`,
                             icon: 'warning',
+                            showConfirmButton: true,
+                            showDenyButton: Boolean(data.duplicate_outfit_id),
                             showCancelButton: true,
-                            confirmButtonText: 'Sí, guardar cambios',
-                            cancelButtonText: 'No, cancelar edición'
+                            confirmButtonColor: '#667eea',
+                            denyButtonColor: '#198754',
+                            cancelButtonColor: '#6c757d',
+                            confirmButtonText: '<i class="fas fa-save me-1"></i> Guardar igual',
+                            denyButtonText: `<i class="fas fa-external-link-alt me-1"></i> Ir a "${nombreDuplicado}"`,
+                            cancelButtonText: 'Cancelar'
                         }).then((result) => {
                             if (result.isConfirmed) {
                                 formEditarOutfit.dataset.forceDuplicateEdit = 'true';
                                 formEditarOutfit.requestSubmit();
-                            } else {
-                                Swal.fire('Edición Cancelada', 'Los cambios no han sido guardados.', 'info');
+                            } else if (result.isDenied && data.duplicate_outfit_id) {
+                                window.location.href = `detalle_outfit.php?id=${data.duplicate_outfit_id}`;
                             }
                         });
                     } else {

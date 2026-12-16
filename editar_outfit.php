@@ -53,12 +53,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($result_duplicate->num_rows > 0) {
                     $existing_outfit = $result_duplicate->fetch_assoc();
                     $response['success'] = false;
-                    $response['message'] = 'La nueva combinación de prendas ya existe en el outfit: "' . htmlspecialchars($existing_outfit['nombre']) . '". ¿Deseas guardar los cambios de todas formas?';
-                    $response['code'] = 'DUPLICATE_OUTFIT_ON_EDIT'; // Código especial para el frontend
+                    $response['message'] = 'La nueva combinación de prendas ya existe en el outfit: "<strong>' . htmlspecialchars($existing_outfit['nombre']) . '</strong>".';
+                    $response['code'] = 'DUPLICATE_OUTFIT_ON_EDIT';
+                    $response['duplicate_outfit_id'] = (int)$existing_outfit['id'];
+                    $response['duplicate_outfit_nombre'] = $existing_outfit['nombre'];
                     echo json_encode($response);
                     $stmt_duplicate->close();
-                    $mysqli_obj->rollback(); // Revertir si hay algo en la transacción antes de pedir confirmación
-                    exit; // Detener la ejecución para que el frontend pida confirmación
+                    $mysqli_obj->rollback();
+                    exit;
                 }
                 $stmt_duplicate->close();
             } else {
